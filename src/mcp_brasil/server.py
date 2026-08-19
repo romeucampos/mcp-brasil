@@ -22,10 +22,12 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
 from starlette.responses import JSONResponse
 
+from . import __version__
 from ._shared.auth import build_auth
 from ._shared.batch import build_dispatch, execute_batch
 from ._shared.feature import FeatureRegistry
 from ._shared.lifespan import http_lifespan
+from ._shared.tolerant_args import TolerantArgumentsMiddleware
 from .settings import MCP_BRASIL_BASE_URL, TOOL_SEARCH
 
 logging.basicConfig(
@@ -91,6 +93,7 @@ _LOGO_URL = f"{MCP_BRASIL_BASE_URL.rstrip('/')}/logo.png" if MCP_BRASIL_BASE_URL
 # Create the root server
 mcp = FastMCP(
     "mcp-brasil 🇧🇷",
+    version=__version__,
     lifespan=http_lifespan,
     auth=auth,
     icons=[mt.Icon(src=_LOGO_URL, mimeType="image/png")],
@@ -99,6 +102,8 @@ mcp = FastMCP(
 
 # Add middleware
 mcp.add_middleware(RequestLoggingMiddleware())
+# Tolera `consultas`/`arguments` enviados como string JSON (ver _shared/tolerant_args.py)
+mcp.add_middleware(TolerantArgumentsMiddleware())
 
 
 # Health check endpoint (no auth required)
@@ -312,4 +317,8 @@ else:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    # show_banner=False: no transporte stdio o banner vai para stderr (ruído para
+    # o cliente MCP) e dispara a checagem de versão do FastMCP, que faz um GET
+    # HTTPS a pypi.org com timeout de 2 s. Fora de lugar num servidor local, e
+    # custo fixo em ambiente offline/air-gapped.
+    mcp.run(show_banner=False)
